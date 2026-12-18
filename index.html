@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nokia Snake</title>
+
+<style>
+  body {
+    background: #101713;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    font-family: monospace;
+  }
+
+  .game {
+    width: 420px;
+    max-width: 90%;
+    background: #17221d;
+    padding: 18px;
+    border-radius: 20px;
+    text-align: center;
+    color: #c8d69a;
+  }
+
+  h2 {
+    margin: 0 0 15px;
+    letter-spacing: 4px;
+  }
+
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 16px;
+  }
+
+  .hud strong {
+    font-size: 20px;
+  }
+
+  canvas {
+    width: 100%;
+    height: auto;
+    background: #a9bd73;
+    border: 7px solid #36463a;
+    box-sizing: border-box;
+    image-rendering: pixelated;
+  }
+
+  #message {
+    min-height: 20px;
+    padding: 12px 0;
+    font-weight: bold;
+  }
+
+  button {
+    background: #c8d69a;
+    color: #17221d;
+    border: none;
+    border-radius: 20px;
+    padding: 9px 20px;
+    font-family: monospace;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .controls {
+    margin-top: 12px;
+    color: #95a77a;
+  }
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+  <h2>SNAKE</h2>
+
+  <div class="hud">
+    <span>
+      SCORE:
+      <strong id="score">0</strong>
+    </span>
+
+    <span>
+      HIGH SCORE:
+      <strong id="highScore">0</strong>
+    </span>
+  </div>
+
+  <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+  <div id="message">
+    Press an arrow key to start
+  </div>
+
+  <button onclick="resetGame()">↻ Restart</button>
+
+  <div class="controls">
+    Controls: ↑ ↓ ← →
+  </div>
+
+</div>
+
+<script>
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const scoreDisplay = document.getElementById("score");
+const highScoreDisplay = document.getElementById("highScore");
+const message = document.getElementById("message");
+
+const grid = 20;
+const tiles = 20;
+
+let snake;
+let food;
+
+let direction;
+let nextDirection;
+
+let score = 0;
+
+/* Save high score in browser */
+let highScore =
+  Number(localStorage.getItem("snakeHighScore")) || 0;
+
+highScoreDisplay.textContent = highScore;
+
+let gameLoop;
+let started = false;
+let gameOver = false;
+
+
+// -----------------------
+// RESET
+// -----------------------
+
+function resetGame() {
+
+  clearInterval(gameLoop);
+
+  snake = [
+    { x: 10, y: 10 },
+    { x: 9, y: 10 },
+    { x: 8, y: 10 }
+  ];
+
+  direction = { x: 1, y: 0 };
+  nextDirection = { x: 1, y: 0 };
+
+  score = 0;
+
+  scoreDisplay.textContent = score;
+
+  started = false;
+  gameOver = false;
+
+  food = createFood();
+
+  message.textContent =
+    "Press an arrow key to start";
+
+  draw();
+}
+
+
+// -----------------------
+// CREATE FOOD
+// -----------------------
+
+function createFood() {
+
+  let newFood;
+
+  do {
+
+    newFood = {
+      x: Math.floor(Math.random() * tiles),
+      y: Math.floor(Math.random() * tiles)
+    };
+
+  } while (
+    snake.some(segment =>
+      segment.x === newFood.x &&
+      segment.y === newFood.y
+    )
+  );
+
+  return newFood;
+}
+
+
+// -----------------------
+// DRAW
+// -----------------------
+
+function draw() {
+
+  // Background
+  ctx.fillStyle = "#a9bd73";
+  ctx.fillRect(
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+
+  // Snake
+  ctx.fillStyle = "#263525";
+
+  snake.forEach(segment => {
+
+    ctx.fillRect(
+      segment.x * grid + 1,
+      segment.y * grid + 1,
+      grid - 2,
+      grid - 2
+    );
+
+  });
+
+
+  // Food
+  ctx.fillStyle = "#7a2525";
+
+  ctx.fillRect(
+    food.x * grid + 3,
+    food.y * grid + 3,
+    grid - 6,
+    grid - 6
+  );
+}
+
+
+// -----------------------
+// GAME LOGIC
+// -----------------------
+
+function update() {
+
+  direction = nextDirection;
+
+  const head = {
+
+    x: snake[0].x + direction.x,
+
+    y: snake[0].y + direction.y
+
+  };
+
+
+  // Collision with wall
+  const hitWall =
+    head.x < 0 ||
+    head.x >= tiles ||
+    head.y < 0 ||
+    head.y >= tiles;
+
+
+  // Collision with snake
+  const hitSnake =
+    snake.some(segment =>
+      segment.x === head.x &&
+      segment.y === head.y
+    );
+
+
+  if (hitWall || hitSnake) {
+
+    clearInterval(gameLoop);
+
+    gameOver = true;
+
+    message.textContent =
+      "GAME OVER — Score: " + score;
+
+    return;
+  }
+
+
+  // Add new head
+  snake.unshift(head);
+
+
+  // Eat food
+  if (
+    head.x === food.x &&
+    head.y === food.y
+  ) {
+
+    score += 10;
+
+    scoreDisplay.textContent = score;
+
+
+    // Update high score
+    if (score > highScore) {
+
+      highScore = score;
+
+      highScoreDisplay.textContent =
+        highScore;
+
+      localStorage.setItem(
+        "snakeHighScore",
+        highScore
+      );
+    }
+
+
+    food = createFood();
+
+  } else {
+
+    snake.pop();
+
+  }
+
+
+  draw();
+}
+
+
+// -----------------------
+// START
+// -----------------------
+
+function startGame() {
+
+  if (!started && !gameOver) {
+
+    started = true;
+
+    message.textContent = "";
+
+    gameLoop =
+      setInterval(update, 115);
+
+  }
+
+}
+
+
+// -----------------------
+// KEYBOARD CONTROLS
+// -----------------------
+
+document.addEventListener(
+  "keydown",
+  function(event) {
+
+    const controls = {
+
+      ArrowUp: {
+        x: 0,
+        y: -1
+      },
+
+      ArrowDown: {
+        x: 0,
+        y: 1
+      },
+
+      ArrowLeft: {
+        x: -1,
+        y: 0
+      },
+
+      ArrowRight: {
+        x: 1,
+        y: 0
+      }
+
+    };
+
+
+    if (!controls[event.key])
+      return;
+
+
+    event.preventDefault();
+
+
+    const newDirection =
+      controls[event.key];
+
+
+    // Prevent reversing
+    if (
+      newDirection.x !== -direction.x ||
+      newDirection.y !== -direction.y
+    ) {
+
+      nextDirection =
+        newDirection;
+
+    }
+
+
+    startGame();
+
+  }
+);
+
+
+// Start initial screen
+resetGame();
+
+</script>
+
+</body>
+</html>
