@@ -72,6 +72,63 @@
     margin-top: 12px;
     color: #95a77a;
   }
+
+  .dpad {
+    display: none;
+  }
+
+  /* Touch devices only */
+  @media (hover: none) and (pointer: coarse) {
+
+    .game {
+      box-sizing: border-box;
+      width: min(420px, 94vw, max(240px, calc(100svh - 270px)));
+      max-width: none;
+      padding: 12px 18px;
+    }
+
+    h2 {
+      margin-bottom: 8px;
+    }
+
+    canvas {
+      touch-action: none;
+    }
+
+    button {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .controls {
+      display: none;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-areas:
+        ".    up   ."
+        "left down right";
+      gap: 6px;
+      justify-content: center;
+      margin-top: 10px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .dpad button {
+      height: 50px;
+      padding: 0;
+      border-radius: 12px;
+      font-size: 22px;
+      touch-action: none;
+    }
+
+    .dpad button:active {
+      background: #a9bd73;
+    }
+  }
 </style>
 </head>
 
@@ -105,6 +162,13 @@
     Controls: ↑ ↓ ← →
   </div>
 
+  <div class="dpad">
+    <button data-dir="ArrowUp" style="grid-area: up" aria-label="Up">▲</button>
+    <button data-dir="ArrowLeft" style="grid-area: left" aria-label="Left">◀</button>
+    <button data-dir="ArrowDown" style="grid-area: down" aria-label="Down">▼</button>
+    <button data-dir="ArrowRight" style="grid-area: right" aria-label="Right">▶</button>
+  </div>
+
 </div>
 
 <script>
@@ -115,6 +179,13 @@ const ctx = canvas.getContext("2d");
 const scoreDisplay = document.getElementById("score");
 const highScoreDisplay = document.getElementById("highScore");
 const message = document.getElementById("message");
+
+const isTouch =
+  matchMedia("(hover: none) and (pointer: coarse)").matches;
+
+const startText = isTouch
+  ? "Swipe or tap an arrow to start"
+  : "Press an arrow key to start";
 
 const grid = 20;
 const tiles = 20;
@@ -164,8 +235,7 @@ function resetGame() {
 
   food = createFood();
 
-  message.textContent =
-    "Press an arrow key to start";
+  message.textContent = startText;
 
   draw();
 }
@@ -350,64 +420,89 @@ function startGame() {
 
 
 // -----------------------
-// KEYBOARD CONTROLS
+// CONTROLS (KEYBOARD + TOUCH)
 // -----------------------
 
-document.addEventListener(
-  "keydown",
-  function(event) {
+const controls = {
+  ArrowUp:    { x: 0,  y: -1 },
+  ArrowDown:  { x: 0,  y: 1 },
+  ArrowLeft:  { x: -1, y: 0 },
+  ArrowRight: { x: 1,  y: 0 }
+};
 
-    const controls = {
+function steer(name) {
 
-      ArrowUp: {
-        x: 0,
-        y: -1
-      },
+  const newDirection = controls[name];
 
-      ArrowDown: {
-        x: 0,
-        y: 1
-      },
-
-      ArrowLeft: {
-        x: -1,
-        y: 0
-      },
-
-      ArrowRight: {
-        x: 1,
-        y: 0
-      }
-
-    };
-
-
-    if (!controls[event.key])
-      return;
-
-
-    event.preventDefault();
-
-
-    const newDirection =
-      controls[event.key];
-
-
-    // Prevent reversing
-    if (
-      newDirection.x !== -direction.x ||
-      newDirection.y !== -direction.y
-    ) {
-
-      nextDirection =
-        newDirection;
-
-    }
-
-
-    startGame();
-
+  // Prevent reversing
+  if (
+    newDirection.x !== -direction.x ||
+    newDirection.y !== -direction.y
+  ) {
+    nextDirection = newDirection;
   }
+
+  startGame();
+}
+
+
+// Keyboard
+document.addEventListener("keydown", function(event) {
+
+  if (!controls[event.key])
+    return;
+
+  event.preventDefault();
+
+  steer(event.key);
+});
+
+
+// On-screen arrows
+document.querySelectorAll("[data-dir]").forEach(button => {
+
+  button.addEventListener("pointerdown", function(event) {
+    event.preventDefault();
+    steer(button.dataset.dir);
+  });
+
+});
+
+
+// Swipe on the game screen
+const swipeDistance = 24;
+let swipeStart = null;
+
+canvas.addEventListener("pointerdown", function(event) {
+
+  if (event.pointerType === "mouse")
+    return;
+
+  swipeStart = { x: event.clientX, y: event.clientY };
+});
+
+canvas.addEventListener("pointermove", function(event) {
+
+  if (!swipeStart)
+    return;
+
+  const dx = event.clientX - swipeStart.x;
+  const dy = event.clientY - swipeStart.y;
+
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < swipeDistance)
+    return;
+
+  if (Math.abs(dx) > Math.abs(dy))
+    steer(dx > 0 ? "ArrowRight" : "ArrowLeft");
+  else
+    steer(dy > 0 ? "ArrowDown" : "ArrowUp");
+
+  // Allow another turn without lifting the finger
+  swipeStart = { x: event.clientX, y: event.clientY };
+});
+
+["pointerup", "pointercancel"].forEach(type =>
+  canvas.addEventListener(type, () => { swipeStart = null; })
 );
 
 
